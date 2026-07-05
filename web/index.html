@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manwha Automation</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Manwha Automation</h1>
+          <p id="healthText">Checking local pipeline...</p>
+        </div>
+        <button id="refreshProjects" class="icon-button" title="Refresh projects" aria-label="Refresh projects">↻</button>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <section class="panel">
+            <h2>New Chapter</h2>
+            <label>
+              Chapter file
+              <input id="fileInput" type="file" accept=".pdf,.txt,.md">
+            </label>
+            <button id="uploadButton" class="secondary">Upload File</button>
+
+            <label>
+              PDF/TXT path or URL
+              <input id="sourceInput" type="text" placeholder="C:\Users\...\chapter.pdf, file:///C:/..., or https://...">
+            </label>
+
+            <div class="form-grid">
+              <label>
+                Chapter
+                <input id="chapterInput" type="number" min="1" value="1">
+              </label>
+              <label>
+                Title
+                <input id="titleInput" type="text" value="Chapter 1">
+              </label>
+            </div>
+
+            <label class="check-row">
+              <input id="forceInput" type="checkbox">
+              Regenerate existing files
+            </label>
+            <label class="check-row">
+              <input id="videoInput" type="checkbox">
+              Include video assembly
+            </label>
+
+            <button id="runButton" class="primary">Run Pipeline</button>
+          </section>
+
+          <section class="panel projects-panel">
+            <div class="section-head">
+              <h2>Projects</h2>
+              <span id="projectCount">0</span>
+            </div>
+            <div id="projectList" class="project-list"></div>
+          </section>
+        </aside>
+
+        <section class="main-panel">
+          <div class="project-head">
+            <div>
+              <h2 id="projectTitle">No project selected</h2>
+              <p id="projectPath">Run a chapter or select one from the list.</p>
+            </div>
+            <div id="stageButtons" class="stage-buttons"></div>
+          </div>
+
+          <div class="status-strip" id="statusStrip"></div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="overview">Overview</button>
+            <button class="tab" data-tab="notes">Notes</button>
+            <button class="tab" data-tab="script">Script</button>
+            <button class="tab" data-tab="scenes">Scenes</button>
+            <button class="tab" data-tab="files">Files</button>
+          </div>
+
+          <div id="overviewTab" class="tab-panel active"></div>
+          <div id="notesTab" class="tab-panel"></div>
+          <div id="scriptTab" class="tab-panel"></div>
+          <div id="scenesTab" class="tab-panel"></div>
+          <div id="filesTab" class="tab-panel"></div>
+        </section>
+
+        <aside class="log-panel">
+          <div class="section-head">
+            <h2>Run Log</h2>
+            <span id="jobStatus">idle</span>
+          </div>
+          <pre id="logOutput">Waiting for a run...</pre>
+        </aside>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

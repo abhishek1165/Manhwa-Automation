@@ -1,0 +1,15 @@
+{
+  "output_dir": "outputs",
+  "aspect_ratio": "16:9",
+  "words_per_minute": 150,
+  "llm_provider": "mock",
+  "tts_provider": "mock",
+  "image_provider": "mock",
+  "openai_model": "gpt-4.1-mini",
+  "elevenlabs_model": "eleven_multilingual_v2",
+  "image_width": 1280,
+  "image_height": 720,
+  "ffmpeg_path": "ffmpeg",
+  "use_ocr": false,
+  "force_regenerate": false
+}

@@ -1,0 +1,1 @@
+"""Manwha automation pipeline package."""
