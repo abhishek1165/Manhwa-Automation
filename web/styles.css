@@ -182,6 +182,18 @@ pre {
   background: var(--surface-soft);
 }
 
+.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+
+.danger:hover {
+  background: #8a2f2f;
+  border-color: #8a2f2f;
+}
+
 .icon-button {
   width: 42px;
   height: 42px;
@@ -222,6 +234,13 @@ pre {
   padding-right: 2px;
 }
 
+.project-item-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 6px;
+}
+
 .project-item {
   width: 100%;
   min-height: 60px;
@@ -240,6 +259,26 @@ pre {
   font-size: 12px;
 }
 
+.delete-btn {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  align-self: center;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.delete-btn:hover {
+  color: var(--danger);
+  background: rgba(161, 61, 61, 0.08);
+  border-color: transparent;
+}
+
 .main-panel {
   min-width: 0;
   overflow: hidden;
@@ -252,6 +291,13 @@ pre {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+}
+
+.project-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .stage-buttons {

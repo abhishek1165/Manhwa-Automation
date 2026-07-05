@@ -38,6 +38,8 @@ class Settings(BaseModel):
     llm_provider: str = "mock"
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
+    vision_model: str = "gpt-4o"
+    vision_pages_per_batch: int = 20
 
     tts_provider: str = "mock"
     elevenlabs_api_key: str = ""
@@ -47,6 +49,8 @@ class Settings(BaseModel):
     image_provider: str = "mock"
     image_width: int = 1280
     image_height: int = 720
+    dalle_size: str = "1792x1024"
+    dalle_quality: str = "standard"
 
     ffmpeg_path: str = "ffmpeg"
     use_ocr: bool = False
@@ -63,6 +67,8 @@ ENV_MAP = {
     "LLM_PROVIDER": "llm_provider",
     "OPENAI_API_KEY": "openai_api_key",
     "OPENAI_MODEL": "openai_model",
+    "VISION_MODEL": "vision_model",
+    "VISION_PAGES_PER_BATCH": "vision_pages_per_batch",
     "TTS_PROVIDER": "tts_provider",
     "ELEVENLABS_API_KEY": "elevenlabs_api_key",
     "ELEVENLABS_VOICE_ID": "elevenlabs_voice_id",
@@ -70,6 +76,8 @@ ENV_MAP = {
     "IMAGE_PROVIDER": "image_provider",
     "IMAGE_WIDTH": "image_width",
     "IMAGE_HEIGHT": "image_height",
+    "DALLE_SIZE": "dalle_size",
+    "DALLE_QUALITY": "dalle_quality",
     "FFMPEG_PATH": "ffmpeg_path",
     "USE_OCR": "use_ocr",
     "TESSERACT_CMD": "tesseract_cmd",
@@ -88,7 +96,7 @@ def load_settings(config_path: str | None = None) -> Settings:
     for env_key, field_name in ENV_MAP.items():
         if env_key in env_values and env_values[env_key] != "":
             value: Any = env_values[env_key]
-            if field_name in {"words_per_minute", "image_width", "image_height"}:
+            if field_name in {"words_per_minute", "image_width", "image_height", "vision_pages_per_batch"}:
                 value = int(value)
             if field_name in {"force_regenerate", "use_ocr"}:
                 value = _bool(value)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-import cgi
+from email.parser import BytesParser
 import json
 import mimetypes
 import shutil
@@ -95,6 +95,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 status=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
 
+    def do_DELETE(self) -> None:
+        try:
+            self._dispatch_delete()
+        except PipelineError as exc:
+            self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+        except Exception as exc:
+            self._send_json(
+                {"error": str(exc), "traceback": traceback.format_exc()},
+                status=HTTPStatus.INTERNAL_SERVER_ERROR,
+            )
+
     def _dispatch_get(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -150,6 +161,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
+    def _dispatch_delete(self) -> None:
+        parsed = urlparse(self.path)
+        query = parse_qs(parsed.query)
+        if parsed.path == "/api/project":
+            project_path = _first(query, "path")
+            deleted = delete_project(project_path)
+            self._send_json({"deleted": deleted})
+            return
+        self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
     def log_message(self, format: str, *args: Any) -> None:
         print(f"[web] {self.address_string()} - {format % args}")
 
@@ -167,24 +188,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.BAD_REQUEST, "Expected multipart form upload.")
             return
 
-        form = cgi.FieldStorage(
-            fp=self.rfile,
-            headers=self.headers,
-            environ={
-                "REQUEST_METHOD": "POST",
-                "CONTENT_TYPE": content_type,
-            },
-        )
-        if "file" not in form:
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length) if length else b""
+
+        # Parse multipart without the deprecated cgi module
+        msg_bytes = f"Content-Type: {content_type}\r\n\r\n".encode() + body
+        msg = BytesParser().parsebytes(msg_bytes)
+
+        file_part = None
+        for part in msg.walk():
+            if part.get_param("name", header="content-disposition") == "file":
+                file_part = part
+                break
+
+        if file_part is None:
             self.send_error(HTTPStatus.BAD_REQUEST, "Missing file field.")
             return
 
-        item = form["file"]
-        filename = safe_filename(item.filename or "chapter.pdf")
+        raw_filename = file_part.get_filename() or "chapter.pdf"
+        filename = safe_filename(raw_filename)
         saved_name = f"{int(time.time())}_{filename}"
         output_path = INPUT_DIR / saved_name
-        with output_path.open("wb") as handle:
-            shutil.copyfileobj(item.file, handle)
+        payload = file_part.get_payload(decode=True) or b""
+        output_path.write_bytes(payload)
         self._send_json({"path": str(output_path), "filename": filename})
 
     def _send_static(self, path: Path) -> None:
@@ -409,6 +435,35 @@ def safe_workspace_path(raw_path: str) -> Path:
     if not str(resolved).lower().startswith(str(ROOT).lower()):
         raise PipelineError("Path is outside the workspace.")
     return resolved
+
+
+def delete_project(raw_path: str) -> str:
+    """Permanently delete a project chapter folder.
+
+    Validates the path is:
+    - Inside the workspace
+    - A directory that contains a manifest.json (so we don't accidentally
+      delete unrelated folders)
+    """
+    project = safe_workspace_path(raw_path)
+    if not project.is_dir():
+        raise PipelineError(f"Project folder does not exist: {project}")
+    if not (project / "manifest.json").exists():
+        raise PipelineError(
+            f"Refusing to delete '{project}': no manifest.json found. "
+            "This does not look like a project folder."
+        )
+    shutil.rmtree(project)
+
+    # If the parent slug folder is now empty, remove it too
+    parent = project.parent
+    try:
+        if parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+    except Exception:
+        pass  # best-effort cleanup, not critical
+
+    return str(project)
 
 
 def safe_filename(name: str) -> str:

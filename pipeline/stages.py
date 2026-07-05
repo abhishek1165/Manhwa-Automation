@@ -115,6 +115,7 @@ def extract_source(project: Path, settings: Settings) -> Path:
     ensure_project_dirs(project)
     pages_path = project / "extracted" / "pages.json"
     if should_skip(pages_path, settings.force_regenerate):
+        update_stage(project, "extract")
         return project
 
     manifest = read_manifest(project)
@@ -156,6 +157,7 @@ def extract_source(project: Path, settings: Settings) -> Path:
 def make_notes(project: Path, settings: Settings) -> Path:
     out_path = project / "analysis" / "chapter_notes.json"
     if should_skip(out_path, settings.force_regenerate):
+        update_stage(project, "chapter_notes")
         return project
     manifest = read_manifest(project)
     pages = [PageExtract.model_validate(item) for item in read_json(project / "extracted" / "pages.json")]
@@ -170,6 +172,7 @@ def make_notes(project: Path, settings: Settings) -> Path:
 def generate_script(project: Path, settings: Settings) -> Path:
     out_path = project / "script" / "youtube_script.json"
     if should_skip(out_path, settings.force_regenerate):
+        update_stage(project, "script")
         return project
     notes = ChapterNotes.model_validate(read_json(project / "analysis" / "chapter_notes.json"))
     provider = get_llm_provider(settings)
@@ -184,6 +187,7 @@ def generate_script(project: Path, settings: Settings) -> Path:
 def generate_scenes(project: Path, settings: Settings) -> Path:
     out_path = project / "scenes" / "scenes.json"
     if should_skip(out_path, settings.force_regenerate):
+        update_stage(project, "scenes")
         return project
     script = YouTubeScript.model_validate(read_json(project / "script" / "youtube_script.json"))
     provider = get_llm_provider(settings)
@@ -341,6 +345,7 @@ def assemble_video(project: Path, settings: Settings) -> Path:
 def generate_metadata(project: Path, settings: Settings) -> Path:
     out_path = project / "metadata" / "title_options.json"
     if should_skip(out_path, settings.force_regenerate):
+        update_stage(project, "metadata")
         return project
     notes = ChapterNotes.model_validate(read_json(project / "analysis" / "chapter_notes.json"))
     script = YouTubeScript.model_validate(read_json(project / "script" / "youtube_script.json"))
@@ -364,6 +369,10 @@ def _extract_pdf(path: Path, project: Path, settings: Settings, warnings: list[s
     if not path.exists():
         raise PipelineError(f"Missing PDF: {path}")
 
+    # Always render page images — needed for GPT-4o Vision on image-only manhwa PDFs
+    pages_img_dir = project / "extracted" / "pages"
+    pages_img_dir.mkdir(parents=True, exist_ok=True)
+
     pages: list[PageExtract] = []
     doc = fitz.open(path)
     for index, page in enumerate(doc, start=1):
@@ -371,15 +380,24 @@ def _extract_pdf(path: Path, project: Path, settings: Settings, warnings: list[s
         page_warnings: list[str] = []
         method = "pymupdf_text"
         ocr_attempted = False
-        image_path = None
+
+        # Render page image regardless of whether text was found
+        render_path = pages_img_dir / f"page_{index:03d}.png"
+        if not render_path.exists():
+            # 144 DPI (matrix 2x) — good balance of quality vs file size for vision API
+            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
+            pix.save(str(render_path))
+        image_path: str | None = str(render_path.relative_to(project))
+
         if not text:
             page_warnings.append("No embedded text found on page.")
             if settings.use_ocr:
                 ocr_attempted = True
-                text, image_path = _ocr_page(page, project, index, settings)
+                text, _ = _ocr_page(page, project, index, settings)
                 method = "ocr"
             else:
-                warnings.append(f"Page {index} has no text. Enable USE_OCR=true for scanned pages.")
+                method = "image_only"  # Signals vision API should be used
+
         pages.append(
             PageExtract(
                 page_number=index,

@@ -22,6 +22,7 @@ const el = {
   projectList: document.querySelector('#projectList'),
   projectTitle: document.querySelector('#projectTitle'),
   projectPath: document.querySelector('#projectPath'),
+  deleteProjectBtn: document.querySelector('#deleteProjectBtn'),
   stageButtons: document.querySelector('#stageButtons'),
   statusStrip: document.querySelector('#statusStrip'),
   jobStatus: document.querySelector('#jobStatus'),
@@ -44,6 +45,9 @@ function bindEvents() {
   el.refreshProjects.addEventListener('click', refreshProjects);
   el.uploadButton.addEventListener('click', uploadFile);
   el.runButton.addEventListener('click', runPipeline);
+  el.deleteProjectBtn.addEventListener('click', () => {
+    if (state.selectedProject) deleteProject(state.selectedProject.path);
+  });
 
   document.querySelectorAll('.tab').forEach((button) => {
     button.addEventListener('click', () => {
@@ -168,6 +172,9 @@ async function refreshProjects() {
       return;
     }
     data.projects.forEach((project) => {
+      const item = document.createElement('div');
+      item.className = 'project-item-wrap';
+
       const button = document.createElement('button');
       button.className = 'project-item';
       button.innerHTML = `
@@ -175,7 +182,20 @@ async function refreshProjects() {
         <span>Chapter ${project.chapter_number || '?'} - ${escapeHtml(project.path)}</span>
       `;
       button.addEventListener('click', () => loadProject(project.path));
-      el.projectList.appendChild(button);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'delete-btn';
+      delBtn.title = 'Delete this project';
+      delBtn.setAttribute('aria-label', `Delete ${project.title}`);
+      delBtn.textContent = '🗑';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteProject(project.path);
+      });
+
+      item.appendChild(button);
+      item.appendChild(delBtn);
+      el.projectList.appendChild(item);
     });
   } catch (error) {
     el.projectList.innerHTML = `<div class="empty-state error">${escapeHtml(error.message)}</div>`;
@@ -196,6 +216,7 @@ function renderProject(project) {
   const manifest = project.manifest || {};
   el.projectTitle.textContent = `${manifest.chapter_title || 'Untitled'} - Chapter ${manifest.chapter_number || '?'}`;
   el.projectPath.textContent = project.path;
+  el.deleteProjectBtn.style.display = 'inline-flex';
   renderStatus(manifest.stages || {});
   renderOverview(project);
   renderNotes(project.preview.notes);
@@ -326,6 +347,34 @@ function renderOutputLinks(files) {
     return `<a class="pill" href="/api/file?path=${encodeURIComponent(file.path)}" target="_blank">${escapeHtml(target)}</a>`;
   }).join(' ');
   return `<strong>Review files</strong><p>${links}</p>`;
+}
+
+async function deleteProject(projectPath) {
+  const name = state.selectedProject?.manifest?.chapter_title || projectPath;
+  if (!confirm(`Permanently delete "${name}"?\n\nThis cannot be undone.`)) return;
+  try {
+    const response = await fetch(`/api/project?path=${encodeURIComponent(projectPath)}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) throw new Error(await response.text());
+    writeLog(`Deleted project: ${projectPath}`);
+    // Clear main panel if the deleted project was the one being viewed
+    if (state.selectedProject?.path === projectPath) {
+      state.selectedProject = null;
+      el.projectTitle.textContent = 'No project selected';
+      el.projectPath.textContent = 'Run a chapter or select one from the list.';
+      el.deleteProjectBtn.style.display = 'none';
+      el.statusStrip.innerHTML = '';
+      el.overviewTab.innerHTML = '';
+      el.notesTab.innerHTML = '';
+      el.scriptTab.innerHTML = '';
+      el.scenesTab.innerHTML = '';
+      el.filesTab.innerHTML = '';
+    }
+    await refreshProjects();
+  } catch (error) {
+    writeLog(`Delete failed: ${error.message}`);
+  }
 }
 
 async function api(path) {
